@@ -1,0 +1,243 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Happy Tires Automotive Centre - Quote Calculator</title>
+  <link rel="manifest" href="manifest.json">
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      margin: 0;
+      padding: 0;
+      background-color: #111;
+      color: #f0f0f0;
+    }
+    .container {
+      max-width: 900px;
+      margin: auto;
+      padding: 20px;
+    }
+    h1, h2, h3 {
+      text-align: center;
+      color: #fff;
+    }
+    label {
+      display: block;
+      margin-top: 10px;
+      font-weight: bold;
+    }
+    input, select {
+      width: 100%;
+      padding: 8px;
+      margin-top: 5px;
+      border: 1px solid #444;
+      border-radius: 5px;
+      background: #222;
+      color: #fff;
+    }
+    .btn {
+      margin-top: 15px;
+      padding: 10px 15px;
+      border: none;
+      background: #007BFF;
+      color: white;
+      border-radius: 5px;
+      cursor: pointer;
+    }
+    .btn:hover {
+      background: #0056b3;
+    }
+    .quote-box {
+      margin-top: 20px;
+      padding: 15px;
+      border: 1px solid #333;
+      border-radius: 8px;
+      background: #1a1a1a;
+    }
+    .shop-info {
+      text-align: center;
+      margin-bottom: 20px;
+    }
+    .actions button {
+      margin-right: 10px;
+    }
+    .quote-history {
+      background: #222;
+      padding: 10px;
+      margin: 5px 0;
+      border-radius: 6px;
+    }
+    .quote-history button {
+      margin-left: 10px;
+      background: #555;
+    }
+  </style>
+</head>
+<body>
+  <div class="container">
+    <div class="shop-info">
+      <h1>Happy Tires Automotive Centre</h1>
+      <p>321 Grays Road, Hamilton Ontario L3M4W2</p>
+      <p><a href="https://www.google.com/search?q=Happy+Tires+Automotive+Centre+Hamilton" target="_blank" style="color:#0af;">Find us on Google</a></p>
+    </div>
+
+    <h2>Customer Information</h2>
+    <label>First Name:</label><input type="text" id="firstName">
+    <label>Last Name:</label><input type="text" id="lastName">
+    <label>Phone Number:</label><input type="text" id="phone">
+    <label>Email Address:</label><input type="email" id="email">
+
+    <h2>Quote Calculator</h2>
+    <label>Tire Name/Description (optional):</label><input type="text" id="tireDesc">
+    <label>Price per Tire ($):</label><input type="number" id="pricePerTire" step="0.01">
+    <label>Number of Tires:</label><input type="number" id="numTires">
+
+    <div class="actions">
+      <button class="btn" onclick="generateQuote()">Generate Quote</button>
+      <button class="btn" onclick="printQuote()">Print Quote</button>
+      <button class="btn" onclick="deleteQuote()">Delete Quote</button>
+      <button class="btn" onclick="emailCustomer()">Email Customer</button>
+      <button class="btn" onclick="emailShop()">Email Shop</button>
+    </div>
+
+    <div class="quote-box" id="quoteBox" style="display:none;"></div>
+
+    <h2>Saved Quotes</h2>
+    <div id="savedQuotes"></div>
+  </div>
+
+  <script>
+    let quoteCounter = parseInt(localStorage.getItem("quoteCounter")) || 1000;
+
+    function generateQuote() {
+      let pricePerTire = parseFloat(document.getElementById("pricePerTire").value) || 0;
+      let numTires = parseInt(document.getElementById("numTires").value) || 0;
+      let envFee = 5.43 * numTires;
+      let labour = 120;
+      let subtotal = (pricePerTire * numTires) + envFee + labour;
+      let hst = subtotal * 0.16; // hidden HST calculation
+      let total = subtotal + hst;
+
+      let firstName = document.getElementById("firstName").value;
+      let lastName = document.getElementById("lastName").value;
+      let phone = document.getElementById("phone").value;
+      let email = document.getElementById("email").value;
+      let tireDesc = document.getElementById("tireDesc").value;
+
+      quoteCounter++;
+      localStorage.setItem("quoteCounter", quoteCounter);
+      let quoteNumber = "Q" + quoteCounter;
+
+      let quoteData = {
+        quoteNumber, firstName, lastName, phone, email, tireDesc,
+        pricePerTire, numTires, envFee, labour, subtotal, total
+      };
+
+      document.getElementById("quoteBox").style.display = "block";
+      document.getElementById("quoteBox").innerHTML = `
+        <h3>Quote #${quoteNumber} for ${firstName} ${lastName}</h3>
+        <p><strong>Phone:</strong> ${phone} | <strong>Email:</strong> ${email}</p>
+        <p><strong>Tire:</strong> ${tireDesc || "N/A"}</p>
+        <p><strong>Price per Tire:</strong> $${pricePerTire.toFixed(2)}</p>
+        <p><strong>Number of Tires:</strong> ${numTires}</p>
+        <p><strong>Environmental Fee:</strong> $${envFee.toFixed(2)}</p>
+        <p><strong>Labour:</strong> $${labour.toFixed(2)}</p>
+        <p><strong>Subtotal:</strong> $${subtotal.toFixed(2)}</p>
+        <hr>
+        <h3>Total: $${total.toFixed(2)}</h3>
+      `;
+
+      saveQuote(quoteData);
+    }
+
+    function printQuote() {
+      let printContents = document.getElementById("quoteBox").innerHTML;
+      let originalContents = document.body.innerHTML;
+      document.body.innerHTML = printContents;
+      window.print();
+      document.body.innerHTML = originalContents;
+    }
+
+    function deleteQuote() {
+      document.getElementById("quoteBox").style.display = "none";
+      document.getElementById("quoteBox").innerHTML = "";
+    }
+
+    function emailCustomer() {
+      let quotes = JSON.parse(localStorage.getItem("quotes")) || [];
+      if (!quotes.length) return alert("No quote to email.");
+      let q = quotes[quotes.length-1];
+      let subject = `Quote #${q.quoteNumber} from Happy Tires Automotive Centre`;
+      let body = formatQuoteBody(q);
+      let mailtoLink = `mailto:${encodeURIComponent(q.email)}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+      window.location.href = mailtoLink;
+    }
+
+    function emailShop() {
+      let quotes = JSON.parse(localStorage.getItem("quotes")) || [];
+      if (!quotes.length) return alert("No quote to email.");
+      let q = quotes[quotes.length-1];
+      let subject = `Copy of Quote #${q.quoteNumber} for ${q.firstName} ${q.lastName}`;
+      let body = formatQuoteBody(q);
+      let mailtoLink = `mailto:myshop@email.com?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+      window.location.href = mailtoLink;
+    }
+
+    function formatQuoteBody(q) {
+      return `Quote #: ${q.quoteNumber}
+Customer: ${q.firstName} ${q.lastName}
+Phone: ${q.phone}
+Email: ${q.email}
+Tire: ${q.tireDesc || "N/A"}
+Price per Tire: $${q.pricePerTire.toFixed(2)}
+Number of Tires: ${q.numTires}
+Environmental Fee: $${q.envFee.toFixed(2)}
+Labour: $${q.labour.toFixed(2)}
+Subtotal: $${q.subtotal.toFixed(2)}
+Total: $${q.total.toFixed(2)}
+
+Happy Tires Automotive Centre
+321 Grays Road, Hamilton Ontario L3M4W2
+Find us on Google: https://www.google.com/search?q=Happy+Tires+Automotive+Centre+Hamilton`;
+    }
+
+    function saveQuote(quoteData) {
+      let quotes = JSON.parse(localStorage.getItem("quotes")) || [];
+      quotes.push(quoteData);
+      localStorage.setItem("quotes", JSON.stringify(quotes));
+      renderSavedQuotes();
+    }
+
+    function renderSavedQuotes() {
+      let quotes = JSON.parse(localStorage.getItem("quotes")) || [];
+      let container = document.getElementById("savedQuotes");
+      container.innerHTML = "";
+      quotes.forEach((q, index) => {
+        container.innerHTML += `
+          <div class="quote-history">
+            <strong>${q.quoteNumber}</strong> - ${q.firstName} ${q.lastName} - $${q.total.toFixed(2)}
+            <button onclick="viewQuote(${index})">View</button>
+            <button onclick="deleteSavedQuote(${index})">Delete</button>
+          </div>
+        `;
+      });
+    }
+
+    function viewQuote(index) {
+      let quotes = JSON.parse(localStorage.getItem("quotes")) || [];
+      let q = quotes[index];
+      alert(formatQuoteBody(q));
+    }
+
+    function deleteSavedQuote(index) {
+      let quotes = JSON.parse(localStorage.getItem("quotes")) || [];
+      quotes.splice(index, 1);
+      localStorage.setItem("quotes", JSON.stringify(quotes));
+      renderSavedQuotes();
+    }
+
+    window.onload = renderSavedQuotes;
+  </script>
+</body>
+</html>
